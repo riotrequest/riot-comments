@@ -1,7 +1,7 @@
 === Riot Comments ===
 Requires at least: 6.3
 Requires PHP: 7.4
-Stable tag: 1.3.5
+Stable tag: 1.3.8
 License: MIT
 License URI: https://opensource.org/license/mit
 
@@ -38,6 +38,18 @@ Riot Comments checks the email format locally and sends only the normalized doma
 The Settings screen shows each provider's latest result and last error. Clear domain verdict cache invalidates existing verdicts immediately. Older entries expire naturally. Instances keep their own settings and cache.
 
 == Changelog ==
+
+= 1.3.8 =
+* Only show sorting when there are multiple public threads and only link to a real next page.
+* Use the article URL for Newest and mark comment navigation links nofollow. Existing shared links still work.
+* Skip the public thread query on empty discussions. Sort and page parameters alone no longer force an immediate private session.
+
+= 1.3.7 =
+* Match the riotrequest dashboard header across the plugin suite.
+
+= 1.3.6 =
+* Updated the settings screen with interface and screening status, separate provider health and incident panels, and responsive tables.
+* Tolerates incomplete provider health records and unnamed blocks.
 
 = 1.3.5 =
 * Add WordPress dashboard updates from stable GitHub releases.

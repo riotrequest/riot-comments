@@ -45,6 +45,17 @@ function riot_comments_feedback( $result = array(), $class = '' ) {
 
 function riot_comments_page( $post_id, $order, $cursor = '', $focus = 0, $with_likes = false ) {
 	global $wpdb;
+	$total = (int) get_comments_number( $post_id );
+	// A count filter may hide a real thread. Always resolve direct links, too.
+	if ( ! $focus && ! $total && ! (int) get_post( $post_id )->comment_count ) {
+		return array(
+			'html'     => '',
+			'cursor'   => '',
+			'sortable' => false,
+			'count'    => riot_comments_count_label( $post_id ),
+			'total'    => 0,
+		);
+	}
 	$direction = 'oldest' === $order ? 'ASC' : 'DESC';
 	$args = array(
 		'post_id' => $post_id,
@@ -125,10 +136,11 @@ function riot_comments_page( $post_id, $order, $cursor = '', $focus = 0, $with_l
 	}
 	$last = end( $roots );
 	return array(
-		'html'   => $html,
-		'cursor' => $more ? $last->comment_date_gmt . '|' . $last->comment_ID : '',
-		'count'  => riot_comments_count_label( $post_id ),
-		'total'  => (int) get_comments_number( $post_id ),
+		'html'     => $html,
+		'cursor'   => $more ? $last->comment_date_gmt . '|' . $last->comment_ID : '',
+		'sortable' => count( $roots ) > 1,
+		'count'    => riot_comments_count_label( $post_id ),
+		'total'    => $total,
 	);
 }
 
@@ -164,7 +176,7 @@ function riot_comments_item( $comment, $children, $open, $pending = false, $like
 						<?php echo $time; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						<span class="riot-pending-label"><?php esc_html_e( 'Awaiting approval', 'riot-comments' ); ?></span>
 					<?php else : ?>
-						<a href="<?php echo esc_url( $link . '#comment-' . $id ); ?>"><?php echo $time; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
+						<a rel="nofollow" href="<?php echo esc_url( $link . '#comment-' . $id ); ?>"><?php echo $time; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></a>
 					<?php endif; ?>
 				</header>
 				<?php if ( $parent && '1' === $parent->comment_approved && $parent->comment_post_ID === $comment->comment_post_ID ) : ?>
@@ -174,7 +186,7 @@ function riot_comments_item( $comment, $children, $open, $pending = false, $like
 				<?php if ( ! $pending ) : ?>
 					<div class="riot-actions">
 						<?php if ( $open && in_array( $comment->comment_type, array( '', 'comment' ), true ) ) : ?>
-							<a class="riot-reply-link" data-reply="<?php echo esc_attr( $id ); ?>" data-author="<?php echo esc_attr( $author ); ?>" href="<?php echo esc_url( add_query_arg( 'riot_reply', $id, $link ) . '#riot-form' ); ?>">
+							<a class="riot-reply-link" rel="nofollow" data-reply="<?php echo esc_attr( $id ); ?>" data-author="<?php echo esc_attr( $author ); ?>" href="<?php echo esc_url( add_query_arg( 'riot_reply', $id, $link ) . '#riot-form' ); ?>">
 								<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.5 3.5 2 8l4.5 4.5M2.5 8H10a4 4 0 0 1 4 4v1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
 								<?php esc_html_e( 'Reply', 'riot-comments' ); ?><span class="riot-sr"><?php echo esc_html( sprintf( __( ' to %s', 'riot-comments' ), $author ) ); ?></span>
 							</a>
@@ -279,6 +291,7 @@ function riot_comments_discussion( $post_id ) {
 	$focus   = absint( riot_comments_input( $_GET, 'riot_focus' ) );
 	$draft   = array( 'parent' => absint( riot_comments_input( $_GET, 'riot_reply' ) ) );
 	$page    = riot_comments_page( $post_id, $order, $cursor, $focus );
+	$show_all = ( $focus || $cursor ) && ( $page['total'] || $page['html'] );
 	$base    = get_permalink( $post_id );
 	$receipt = riot_comments_input( $_GET, 'riot_posted' );
 	$pending = 'held' === $receipt ? riot_comments_pending( $post_id ) : array();
@@ -313,6 +326,9 @@ function riot_comments_discussion( $post_id ) {
 		'hintMac'   => __( '⌘ + Enter to post', 'riot-comments' ),
 		'jump'      => __( 'Comments', 'riot-comments' ),
 		'jumpEmpty' => __( 'Comment', 'riot-comments' ),
+		'newest'  => __( 'Newest', 'riot-comments' ),
+		'oldest'  => __( 'Oldest', 'riot-comments' ),
+		'more'    => __( 'Load more comments', 'riot-comments' ),
 		'reply'   => __( 'Replying to %s', 'riot-comments' ),
 		'post'    => __( 'Post comment', 'riot-comments' ),
 		'respond' => __( 'Post reply', 'riot-comments' ),
@@ -339,14 +355,16 @@ function riot_comments_discussion( $post_id ) {
 				echo '<p>' . esc_html__( 'Comments are closed.', 'riot-comments' ) . '</p>';
 			} ?>
 		</div>
-		<div class="riot-toolbar" <?php echo get_comments_number( $post_id ) ? '' : 'hidden'; ?>>
-			<?php if ( $focus || $cursor ) : ?>
+		<div class="riot-toolbar" <?php echo $page['sortable'] || $show_all ? '' : 'hidden'; ?>>
+			<?php if ( $show_all ) : ?>
 				<a class="riot-all" href="<?php echo esc_url( $base . '#comments' ); ?>"><?php esc_html_e( 'All comments', 'riot-comments' ); ?></a>
 			<?php endif; ?>
-			<nav aria-label="<?php esc_attr_e( 'Comment order', 'riot-comments' ); ?>">
-				<?php foreach ( array( 'newest' => __( 'Newest', 'riot-comments' ), 'oldest' => __( 'Oldest', 'riot-comments' ) ) as $value => $label ) : ?>
-					<a data-sort="<?php echo esc_attr( $value ); ?>" <?php echo $order === $value ? 'aria-current="true"' : ''; ?> href="<?php echo esc_url( add_query_arg( 'riot_order', $value, $base ) . '#comments' ); ?>"><?php echo esc_html( $label ); ?></a>
-				<?php endforeach; ?>
+			<nav aria-label="<?php esc_attr_e( 'Comment order', 'riot-comments' ); ?>" <?php echo $page['sortable'] ? '' : 'hidden'; ?>>
+				<?php if ( $page['sortable'] ) : ?>
+					<?php foreach ( array( 'newest' => $base, 'oldest' => add_query_arg( 'riot_order', 'oldest', $base ) ) as $value => $url ) : ?>
+						<a data-sort="<?php echo esc_attr( $value ); ?>" rel="nofollow" <?php echo $order === $value ? 'aria-current="true"' : ''; ?> href="<?php echo esc_url( $url . '#comments' ); ?>"><?php echo esc_html( $labels[ $value ] ); ?></a>
+					<?php endforeach; ?>
+				<?php endif; ?>
 			</nav>
 		</div>
 		<p class="riot-list-status riot-sr" role="status"></p>
@@ -357,7 +375,9 @@ function riot_comments_discussion( $post_id ) {
 			} ?></ol>
 		</section>
 		<p class="riot-empty" <?php echo $page['html'] || $pending ? 'hidden' : ''; ?>><?php esc_html_e( 'Be the first to comment.', 'riot-comments' ); ?></p>
-		<a class="riot-more" data-cursor="<?php echo esc_attr( $page['cursor'] ); ?>" href="<?php echo esc_url( add_query_arg( array( 'riot_cursor' => $page['cursor'], 'riot_order' => $order ), $base ) . '#comments' ); ?>" <?php echo $page['cursor'] ? '' : 'hidden'; ?>><?php esc_html_e( 'Load more comments', 'riot-comments' ); ?></a>
+		<?php if ( $page['cursor'] ) : ?>
+			<a class="riot-more" rel="nofollow" data-cursor="<?php echo esc_attr( $page['cursor'] ); ?>" href="<?php echo esc_url( add_query_arg( array( 'riot_cursor' => $page['cursor'], 'riot_order' => $order ), $base ) . '#comments' ); ?>"><?php echo esc_html( $labels['more'] ); ?></a>
+		<?php endif; ?>
 	</section>
 	<?php
 	return ob_get_clean();

@@ -5,6 +5,12 @@ add_action( 'admin_menu', function () {
 	add_options_page( 'Riot Comments', 'Riot Comments', 'manage_options', 'riot-comments', 'riot_comments_settings_page' );
 } );
 
+add_action( 'admin_enqueue_scripts', static function ( $hook ) {
+	if ( 'settings_page_riot-comments' === $hook ) {
+		wp_enqueue_style( 'riot-comments-admin', plugins_url( 'admin.css', RIOT_COMMENTS_FILE ), array(), RIOT_COMMENTS_VERSION );
+	}
+} );
+
 add_action( 'admin_init', function () {
 	register_setting( 'riot_comments', 'riot_comments_settings', array(
 		'type'              => 'array',
@@ -58,12 +64,26 @@ function riot_comments_settings_page() {
 		'shape' => __( 'Corners', 'riot-comments' ), 'mode' => __( 'Appearance', 'riot-comments' ), 'font' => __( 'Typography', 'riot-comments' ), 'action' => __( 'Disposable email action', 'riot-comments' ),
 	);
 	?>
-	<div class="wrap">
-		<h1>Riot Comments</h1>
+	<div class="wrap riot-comments-admin riot-suite-admin">
+		<?php
+		require_once __DIR__ . '/riotrequest-admin-header.php';
+		riotrequest_admin_header(
+			'Riot Comments',
+			__( 'Manage the discussion interface and disposable-email screening.', 'riot-comments' ),
+			'admin-comments',
+			array(
+				__( 'Interface', 'riot-comments' ) => $options['enabled'] ? __( 'Enabled', 'riot-comments' ) : __( 'Off', 'riot-comments' ),
+				__( 'Email screening', 'riot-comments' ) => $options['enabled'] && $options['screening'] ? __( 'Enabled', 'riot-comments' ) : __( 'Off', 'riot-comments' ),
+				__( 'Appearance', 'riot-comments' ) => $selects['mode'][ $options['mode'] ],
+			)
+		);
+		?>
 		<?php if ( '1' === riot_comments_input( $_GET, 'riot-cache-cleared' ) ) : ?>
 			<div class="notice notice-success"><p><?php esc_html_e( 'Domain verdict cache cleared.', 'riot-comments' ); ?></p></div>
 		<?php endif; ?>
-		<form method="post" action="options.php">
+		<div class="riot-comments-admin-grid">
+		<form class="riot-comments-admin-card" method="post" action="<?php echo esc_url( admin_url( 'options.php' ) ); ?>">
+			<h2><?php esc_html_e( 'Discussion settings', 'riot-comments' ); ?></h2>
 			<?php settings_fields( 'riot_comments' ); ?>
 			<table class="form-table" role="presentation">
 				<tr>
@@ -107,34 +127,40 @@ function riot_comments_settings_page() {
 			</table>
 			<?php submit_button(); ?>
 		</form>
-		<h2><?php esc_html_e( 'Provider health', 'riot-comments' ); ?></h2>
-		<table class="widefat striped" style="max-width: 720px">
-			<thead><tr><th><?php esc_html_e( 'Provider', 'riot-comments' ); ?></th><th><?php esc_html_e( 'Latest check', 'riot-comments' ); ?></th><th><?php esc_html_e( 'Last error', 'riot-comments' ); ?></th></tr></thead>
+		<section class="riot-comments-admin-card" aria-labelledby="riot-provider-health">
+		<h2 id="riot-provider-health"><?php esc_html_e( 'Provider health', 'riot-comments' ); ?></h2>
+		<div class="riot-comments-admin-table">
+		<table class="widefat striped">
+			<thead><tr><th scope="col"><?php esc_html_e( 'Provider', 'riot-comments' ); ?></th><th scope="col"><?php esc_html_e( 'Latest check', 'riot-comments' ); ?></th><th scope="col"><?php esc_html_e( 'Last error', 'riot-comments' ); ?></th></tr></thead>
 			<tbody>
 				<?php foreach ( array( 'debounce' => 'DeBounce', 'disify' => 'Disify' ) as $key => $label ) :
 					$health = get_option( 'riot_comments_health_' . $key, array() );
 					?>
 					<tr><td><?php echo esc_html( $label ); ?></td>
 						<td><?php echo esc_html( empty( $health['checked'] ) ? __( 'No checks yet', 'riot-comments' ) :
-							( $health['ok'] ? __( 'Available', 'riot-comments' ) : __( 'Unavailable', 'riot-comments' ) ) . ' · ' . wp_date( 'Y-m-d H:i', $health['checked'] ) ); ?></td>
-						<td><?php echo esc_html( empty( $health['last_error'] ) ? '—' : $health['last_error'] . ' · ' . wp_date( 'Y-m-d H:i', $health['error_at'] ) ); ?></td>
+							( ! empty( $health['ok'] ) ? __( 'Available', 'riot-comments' ) : __( 'Unavailable', 'riot-comments' ) ) . ' · ' . wp_date( 'Y-m-d H:i', (int) $health['checked'] ) ); ?></td>
+						<td><?php echo esc_html( empty( $health['last_error'] ) ? '—' : $health['last_error'] . ( empty( $health['error_at'] ) ? '' : ' · ' . wp_date( 'Y-m-d H:i', (int) $health['error_at'] ) ) ); ?></td>
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
 		</table>
+		</div>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="riot_comments_clear_cache">
 			<?php wp_nonce_field( 'riot_comments_clear_cache' ); ?>
 			<?php submit_button( __( 'Clear domain verdict cache', 'riot-comments' ), 'secondary' ); ?>
 		</form>
+		</section>
 		<?php $incidents = get_option( 'riot_comments_incidents', array() ); ?>
+		<section class="riot-comments-admin-card riot-comments-admin-incidents" aria-labelledby="riot-incidents">
 		<h2 id="riot-incidents"><?php esc_html_e( 'Submission problems', 'riot-comments' ); ?></h2>
-		<p class="description" style="max-width: 720px"><?php esc_html_e( 'Submissions that something other than Riot Comments interrupted: a plugin ending the request, a PHP error, or a host error. Readers saw a clear message and their draft was kept. No comment text or email addresses are stored here.', 'riot-comments' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Review submission interruptions from plugin, PHP, or hosting errors.', 'riot-comments' ); ?></p>
 		<?php if ( empty( $incidents ) || ! is_array( $incidents ) ) : ?>
 			<p><?php esc_html_e( 'No problems recorded.', 'riot-comments' ); ?></p>
 		<?php else : ?>
-			<table class="widefat striped" style="max-width: 1100px">
-				<thead><tr><th><?php esc_html_e( 'When', 'riot-comments' ); ?></th><th><?php esc_html_e( 'What', 'riot-comments' ); ?></th><th><?php esc_html_e( 'HTTP', 'riot-comments' ); ?></th><th><?php esc_html_e( 'Details', 'riot-comments' ); ?></th></tr></thead>
+			<div class="riot-comments-admin-table" role="region" aria-labelledby="riot-incidents" tabindex="0">
+			<table class="widefat striped">
+				<thead><tr><th scope="col"><?php esc_html_e( 'When', 'riot-comments' ); ?></th><th scope="col"><?php esc_html_e( 'What', 'riot-comments' ); ?></th><th scope="col"><?php esc_html_e( 'HTTP', 'riot-comments' ); ?></th><th scope="col"><?php esc_html_e( 'Details', 'riot-comments' ); ?></th></tr></thead>
 				<tbody>
 					<?php foreach ( $incidents as $incident ) : ?>
 						<tr>
@@ -151,12 +177,15 @@ function riot_comments_settings_page() {
 					<?php endforeach; ?>
 				</tbody>
 			</table>
+			</div>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="riot_comments_clear_incidents">
 				<?php wp_nonce_field( 'riot_comments_clear_incidents' ); ?>
 				<?php submit_button( __( 'Clear log', 'riot-comments' ), 'secondary' ); ?>
 			</form>
 		<?php endif; ?>
+		</section>
+		</div>
 	</div>
 	<?php
 }

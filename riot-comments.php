@@ -3,7 +3,7 @@
  * Plugin Name: Riot Comments
  * Plugin URI: https://github.com/riotrequest/riot-comments
  * Description: A lightweight, guest-first interface for native WordPress comments with optional disposable-domain screening.
- * Version: 1.3.5
+ * Version: 1.3.8
  * Update URI: https://github.com/riotrequest/riot-comments
  * Requires at least: 6.3
  * Requires PHP: 7.4
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'RIOT_COMMENTS_VERSION', '1.3.5' );
+define( 'RIOT_COMMENTS_VERSION', '1.3.8' );
 define( 'RIOT_COMMENTS_FILE', __FILE__ );
 
 function riot_comments_release_update( $update, $plugin_data, $plugin_file ) {
@@ -115,7 +115,7 @@ add_filter( 'comments_template', function ( $template ) {
 
 add_filter( 'pre_render_block', function ( $html, $block, $parent ) {
 	$types = array( 'core/comments', 'core/post-comments', 'core/comments-query-loop', 'core/post-comments-form' );
-	if ( null !== $html || ! in_array( $block['blockName'], $types, true ) || ! is_singular() || ! riot_comments_options()['enabled'] ) {
+	if ( null !== $html || ! in_array( $block['blockName'] ?? '', $types, true ) || ! is_singular() || ! riot_comments_options()['enabled'] ) {
 		return $html;
 	}
 	$post_id = get_queried_object_id();

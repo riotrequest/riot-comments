@@ -2,9 +2,10 @@
 	for (const root of document.querySelectorAll('[data-riot-discussion]')) {
 		const labels = JSON.parse(root.dataset.labels);
 		const list = root.querySelector('.riot-roots');
-		const more = root.querySelector('.riot-more');
+		let more = root.querySelector('.riot-more');
 		const count = root.querySelector('.riot-count');
 		const toolbar = root.querySelector('.riot-toolbar');
+		const sorting = toolbar.querySelector('nav');
 		const empty = root.querySelector('.riot-empty');
 		const listStatus = root.querySelector('.riot-list-status');
 		const privateSection = root.querySelector('.riot-private');
@@ -21,8 +22,9 @@
 
 		const api = async (params) => {
 			const url = new URL(root.dataset.api);
-			Object.entries({action: 'riot_comments_read', post: root.dataset.post, ...params})
-				.forEach(([key, value]) => url.searchParams.set(key, value));
+			for (const [key, value] of Object.entries({action: 'riot_comments_read', post: root.dataset.post, ...params})) {
+				if (value && !(key === 'riot_order' && value === 'newest')) url.searchParams.set(key, value);
+			}
 			return request(url, {headers: {'X-Riot-Comments': '1'}, signal: AbortSignal.timeout?.(5000)});
 		};
 
@@ -101,6 +103,59 @@
 			}
 		}
 
+		function sortUrl(sort) {
+			const url = new URL(root.dataset.url);
+			if (sort === 'oldest') url.searchParams.set('riot_order', sort);
+			url.hash = 'comments';
+			return url;
+		}
+
+		function updateSorting() {
+			// Replies and private previews don't affect the order of public threads.
+			const sortable = list.querySelectorAll(':scope > li:not([data-riot-pending])').length > 1;
+			toolbar.hidden = !sortable && !toolbar.querySelector('.riot-all');
+			sorting.hidden = !sortable;
+			if (!sortable) {
+				sorting.replaceChildren();
+				return;
+			}
+			for (const sort of ['newest', 'oldest']) {
+				let link = sorting.querySelector('[data-sort="' + sort + '"]');
+				if (!link) {
+					link = document.createElement('a');
+					link.dataset.sort = sort;
+					link.textContent = labels[sort];
+					sorting.append(link);
+				}
+				link.rel = 'nofollow';
+				link.href = sortUrl(sort).href;
+				if (sort === order) link.setAttribute('aria-current', 'true');
+				else link.removeAttribute('aria-current');
+			}
+		}
+
+		function updatePagination(cursor) {
+			if (!cursor) {
+				more?.remove();
+				more = null;
+				return;
+			}
+			if (!more) {
+				more = document.createElement('a');
+				more.className = 'riot-more';
+				more.textContent = labels.more;
+				root.append(more);
+			}
+			const next = new URL(root.dataset.url);
+			next.searchParams.set('riot_cursor', cursor);
+			next.searchParams.set('riot_order', order);
+			next.hash = 'comments';
+			more.href = next.href;
+			more.rel = 'nofollow';
+			more.dataset.cursor = cursor;
+			more.hidden = false;
+		}
+
 		let jump = null;
 		function setCount(label, total) {
 			count.textContent = label;
@@ -111,7 +166,7 @@
 				jump.querySelector('.riot-jump-count').textContent = value ? value.toLocaleString() : '';
 			}
 			empty.hidden = list.children.length > 0 || privateList.children.length > 0;
-			toolbar.hidden = !list.querySelector(':scope > li:not([data-riot-pending])');
+			updateSorting();
 			privateSection.hidden = privateList.children.length === 0;
 		}
 
@@ -179,17 +234,7 @@
 			updatePreviews(result.pending || [...pending.values()]);
 			enhance(list);
 			setCount(result.count, result.total);
-			const next = new URL(root.dataset.url);
-			next.searchParams.set('riot_order', order);
-			next.searchParams.set('riot_cursor', result.cursor);
-			next.hash = 'comments';
-			more.href = next.href;
-			more.hidden = !result.cursor;
-			more.dataset.cursor = result.cursor;
-			for (const link of root.querySelectorAll('[data-sort]')) {
-				if (link.dataset.sort === order) link.setAttribute('aria-current', 'true');
-				else link.removeAttribute('aria-current');
-			}
+			updatePagination(result.cursor);
 			first?.focus();
 		}
 
@@ -205,8 +250,7 @@
 				const result = await api({riot_order: sort, riot_cursor: cursor});
 				applyPage(result, sort, cursor);
 				if (!cursor) {
-					const url = new URL(root.dataset.url);
-					url.searchParams.set('riot_order', sort);
+					const url = sortUrl(sort);
 					url.hash = location.hash;
 					history.replaceState(history.state, '', url);
 				}
@@ -328,7 +372,7 @@
 				initial: '1',
 				riot_order: initialOrder,
 				riot_cursor: initialCursor,
-				riot_focus: initialUrl.searchParams.get('riot_focus') || '',
+				riot_focus: initialUrl.searchParams.get('riot_focus'),
 			}).then((data) => {
 				if (!readRequested) {
 					applyPage({...data.page, pending: data.pending}, initialOrder, initialCursor, true);
@@ -343,7 +387,7 @@
 		// Start the private session only when the reader nears the discussion or starts writing.
 		// Most readers never reach the comments, and every session is an uncached request.
 		const urgent = /^#(comments|comment-\d+|riot-form)$/.test(location.hash) ||
-			['riot_posted', 'riot_focus', 'riot_cursor', 'riot_reply', 'riot_order'].some((key) => initialUrl.searchParams.has(key));
+			['riot_posted', 'riot_focus', 'riot_reply'].some((key) => initialUrl.searchParams.get(key));
 		function whenNear(start) {
 			if (urgent || !('IntersectionObserver' in window)) {
 				start();
@@ -500,7 +544,7 @@
 							continue;
 						}
 						published = insertComment(item);
-						if (!item.parent && order === 'oldest' && more.dataset.cursor) published.setAttribute('data-riot-later', '');
+						if (!item.parent && order === 'oldest' && more?.dataset.cursor) published.setAttribute('data-riot-later', '');
 					}
 					if (published || closed) {
 						setCount(data.count, data.total);
@@ -613,7 +657,7 @@
 				}
 				if (result.status === 'pending') pending.set(result.id, result);
 				const added = insertComment(result);
-				if (result.status === 'published' && !result.parent && order === 'oldest' && more.dataset.cursor) {
+				if (result.status === 'published' && !result.parent && order === 'oldest' && more?.dataset.cursor) {
 					added.setAttribute('data-riot-later', '');
 				}
 				setCount(result.count, result.total);

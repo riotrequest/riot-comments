@@ -11,7 +11,7 @@ Readers start with **“What’s on your mind?”** and an empty box. They can w
 ## The reader experience
 
 - **Write first.** Riot opens the name and email fields inline at submission. Signed-in readers and guests who chose to save their details can post directly.
-- **Stay in the thread.** Reply in place, switch between newest and oldest, or load more comments without reloading the article.
+- **Stay in the thread.** Reply in place, switch between newest and oldest when there are multiple threads, or load another page when one is available. Empty discussions have no sort or pagination links.
 - **See what happened.** A published comment appears immediately and updates the public count. A pending comment gets a private **Awaiting approval** preview. Rejections leave the draft in the composer.
 - **React with a thumbs-up.** Readers can like or undo a like on published comments and replies.
 - **Never lose a comment to a hiccup.** If the connection or the server fails, Riot retries once on its own. Each draft carries a one-time key, so a retry can't post the same comment twice.
@@ -68,7 +68,7 @@ If a comment is blocked as spam, Riot is reporting your spam plugin's decision. 
 Update the version in the main PHP file and in [readme.txt](readme.txt), then commit and tag it with the matching `vX.Y.Z`. Build the ZIP from that tag, push the commit and tag, then attach the ZIP to the stable release. Keep the archive and asset names shown below.
 
 ```sh
-tag=v1.3.5
+tag=v1.3.8
 git archive --format=zip --prefix=riot-comments/ -o ../riot-comments.zip "$tag"
 gh release create "$tag" ../riot-comments.zip --verify-tag --latest --generate-notes
 ```
