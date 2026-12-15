@@ -44,6 +44,11 @@ try {
 	$check( 0 === $calls, 'Unrelated plugin triggered an HTTP request.' );
 	$update = $offer();
 	$check( '9.8.7' === ( $update['version'] ?? '' ) && $zip === ( $update['package'] ?? '' ), 'Stable package was not offered.' );
+	foreach ( array( 'svg' => 'icon.svg', '2x' => 'icon-256x256.png', '1x' => 'icon-128x128.png' ) as $size => $file ) {
+		$path = "assets/$file";
+		$check( is_readable( WP_PLUGIN_DIR . "/$slug/$path" ), "Missing bundled $size icon." );
+		$check( plugins_url( $path, WP_PLUGIN_DIR . '/' . $plugin ) === ( $update['icons'][ $size ] ?? '' ), "Wrong $size icon URL." );
+	}
 
 	$reply['prerelease'] = true;
 	$check( false === $offer(), 'Prerelease was offered.' );

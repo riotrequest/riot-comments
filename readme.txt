@@ -1,7 +1,7 @@
 === Riot Comments ===
 Requires at least: 6.3
 Requires PHP: 7.4
-Stable tag: 1.3.8
+Stable tag: 1.3.9
 License: MIT
 License URI: https://opensource.org/license/mit
 
@@ -38,6 +38,9 @@ Riot Comments checks the email format locally and sends only the normalized doma
 The Settings screen shows each provider's latest result and last error. Clear domain verdict cache invalidates existing verdicts immediately. Older entries expire naturally. Instances keep their own settings and cache.
 
 == Changelog ==
+
+= 1.3.9 =
+* Add the RC speech-bubble icon to Settings and future WordPress update notices. All artwork loads from the installed plugin.
 
 = 1.3.8 =
 * Only show sorting when there are multiple public threads and only link to a real next page.

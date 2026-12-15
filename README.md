@@ -1,4 +1,4 @@
-# Riot Comments
+# <img src="assets/icon.svg" width="48" height="48" alt=""> Riot Comments
 
 **A better comment box for WordPress.**
 
@@ -68,7 +68,7 @@ If a comment is blocked as spam, Riot is reporting your spam plugin's decision. 
 Update the version in the main PHP file and in [readme.txt](readme.txt), then commit and tag it with the matching `vX.Y.Z`. Build the ZIP from that tag, push the commit and tag, then attach the ZIP to the stable release. Keep the archive and asset names shown below.
 
 ```sh
-tag=v1.3.8
+tag=v1.3.9
 git archive --format=zip --prefix=riot-comments/ -o ../riot-comments.zip "$tag"
 gh release create "$tag" ../riot-comments.zip --verify-tag --latest --generate-notes
 ```

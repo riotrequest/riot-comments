@@ -105,11 +105,13 @@
     letter-spacing: .035em;
 }
 
-.riot-suite-brand .dashicons {
-    width: 17px;
-    height: 17px;
-    font-size: 17px;
+.riot-comments-admin .riot-suite-brand .dashicons {
+    width: 32px;
+    height: 32px;
+    background: url("assets/icon.svg") center / contain no-repeat;
 }
+
+.riot-comments-admin .riot-suite-brand .dashicons::before { content: none; }
 
 .riot-suite-hero-aside {
     display: grid;
